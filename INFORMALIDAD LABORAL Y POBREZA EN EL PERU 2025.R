@@ -11,7 +11,7 @@
 #
 # PROBLEMA
 #   ¿Quiénes concentran la informalidad laboral en el Perú y cómo se
-#   relaciona con el ingreso, la educación, la zona y la pobreza del hogar?
+#   relaciona con la educación, el departamento y la pobreza del hogar?
 
 # Tabla de contenido
 #   0. Preparación
