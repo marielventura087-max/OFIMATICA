@@ -22,14 +22,6 @@
 #   5. Informalidad y pobreza
 #   6. Conclusiones
 #============================================================
-
-
-
-
-
-
-
-
 # 0.    Preparación 
 
 rm(list = ls())
@@ -254,24 +246,6 @@ guardar <- function(g, nombre, ancho = 10, alto = 6.5) {
   cat("Gráfico guardado en:", ruta, "\n")
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #                                 1. Base de trabajo 
 
 ruta_rds <- file.path("tablas", "base_trabajo.rds")
@@ -379,27 +353,6 @@ colSums(is.na(base))
 cat("\nOcupados (muestra):", nrow(base),
     "\nOcupados (población expandida):", comma(sum(base$fac500a)), "\n")
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #                            2. Análisis univariado 
 
 # 2.1 Condición de informalidad (Gráfico 1) ---------------------------------
@@ -430,21 +383,6 @@ g1 <- ggplot(res_condicion, aes(x = condicion, y = porcentaje, fill = condicion)
         axis.text.x = element_text(size = 13, face = "bold"))
 print(g1)
 guardar(g1, "g1_condicion_informalidad", 8, 6.5)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 # 2.2 Ingreso laboral mensual (Gráfico 2) -----------------------------------
 print(estadisticos(base$ingreso_mes))
@@ -484,26 +422,6 @@ g2 <- ggplot(ing, aes(x = ingreso_mes)) +
 print(g2)
 guardar(g2, "g2_ingreso_laboral")
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #                         3. Análisis bivariado 
 
 # 3.1 Informalidad y nivel educativo (Gráfico 3) ----------------------------
@@ -532,13 +450,6 @@ g3 <- ggplot(inf_educ, aes(x = tasa_informal, y = educ, fill = tasa_informal)) +
   theme(panel.grid.major.y = element_blank())
 print(g3)
 guardar(g3, "g3_informalidad_educacion")
-
-
-
-
-
-
-
 
 # 3.2 Informalidad por departamento (tabla y PANEL DE MAPAS) ----------------
 inf_dep <- base %>%
@@ -694,28 +605,6 @@ ggsave(file.path(carpeta_mapas, "panel_mapas_informalidad.png"), panel_mapas,
        width = 20, height = 8.5, dpi = 300, bg = "white")
 guardar(panel_mapas, "g4_panel_mapas_informalidad", 20, 8.5)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #                     4. Segmento prioritario 
 # Entre los segmentos (zona x edad x educación) con tasa de informalidad
 # mayor al promedio nacional, se prioriza el que tiene más trabajadores
@@ -744,15 +633,6 @@ base <- base %>%
       as.character(grupo_edad) == as.character(seg$grupo_edad) &
       as.character(educ) == as.character(seg$educ),
     FALSE))
-
-
-
-
-
-
-
-
-
 
 # 5.                    Informalidad y pobreza
 
@@ -836,25 +716,6 @@ tabla_modelo <- data.frame(
 )
 print(tabla_modelo)
 write.csv(tabla_modelo, "tablas/09_modelo_logit.csv", row.names = FALSE)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 #                         6. Conclusiones
 
