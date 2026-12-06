@@ -11,7 +11,7 @@
 #
 # PROBLEMA
 #   ¿Quiénes concentran la informalidad laboral en el Perú y cómo se
-#   relaciona con la educación, el departamento y la pobreza del hogar?
+#   relaciona con el ingreso, la educación, la zona y la pobreza del hogar?
 
 # Tabla de contenido
 #   0. Preparación
@@ -23,8 +23,14 @@
 #   6. Conclusiones
 #============================================================
 
-# 0.    Preparación 
 
+
+
+
+
+
+
+# 0.    Preparación 
 
 rm(list = ls())
 
@@ -48,7 +54,12 @@ library(patchwork)
 # Carpeta de trabajo de tu laptop
 ruta_proyecto <- "C:/Users/ADMIN/OneDrive/Documentos/OFIMATICA/MODULO_4/FINAL"
 
-setwd(ruta_proyecto)
+if (dir.exists(ruta_proyecto)) {
+  setwd(ruta_proyecto)
+} else {
+  message("No existe la ruta indicada; se usa la carpeta actual: ", getwd())
+  ruta_proyecto <- getwd()
+}
 
 # Verificar que existan los archivos .dta
 if (!file.exists("sumaria-2025-12g.dta") ||
@@ -63,6 +74,11 @@ getwd()
 # Crear carpetas para guardar resultados
 dir.create("tablas", showWarnings = FALSE)
 dir.create("mapa_peru", showWarnings = FALSE)
+dir.create("graficos", showWarnings = FALSE)
+
+# Carpetas de salida con ruta completa (los gráficos se guardan solos aquí)
+carpeta_graficos <- file.path(ruta_proyecto, "graficos")
+carpeta_mapas    <- file.path(ruta_proyecto, "mapa_peru")
 
 # Archivos de entrada
 f500 <- "enaho01a-2025-500.dta"
@@ -203,20 +219,57 @@ tabla_inf <- function(df, ...) {
 }
 
 # Estilo de los gráficos ------------------------------------------
-# Rojo = informal (alerta), gris azulado = formal
-col_inf <- "#C0392B"
-col_for <- "#34495E"
+# Paleta: rojo carmín = informal (alerta) | azul pizarra = formal
+col_inf  <- "#B5262B"
+col_for  <- "#2C4A63"
+col_txt  <- "#1F2933"
+col_gris <- "#6B7785"
 
-# Escala de alerta para los mapas (amarillo -> rojo oscuro)
-cols_alerta <- c("#FFF3B0", "#FDB863", "#E8590C", "#B71C1C", "#7F0000")
+# Escala de alerta (amarillo -> rojo oscuro) y escala de pobreza
+cols_alerta <- c("#FFF1C9", "#F8B46B", "#E0592A", "#A61C1C", "#5C0A0A")
+cols_pobreza <- c("Pobre extremo" = "#7A1411", "Pobre no extremo" = "#E0592A",
+                  "No pobre" = "#C5CFD8")
 
-fuente <- "Elaboración propia con información del INEI - ENAHO 2025"
+fuente <- "Fuente: Elaboración propia en RStudio con datos del INEI - ENAHO 2025 (factor de expansión fac500a)"
 
-tema <- theme_minimal(base_size = 12) +
-  theme(plot.title = element_text(face = "bold"),
-        plot.caption = element_text(color = "grey40", size = 8, hjust = 0),
+pct <- function(x) paste0(x, "%")
+
+tema <- theme_minimal(base_size = 13) +
+  theme(plot.title = element_text(face = "bold", size = 16, color = col_txt),
+        plot.subtitle = element_text(size = 11.5, color = col_gris, margin = margin(b = 10)),
+        plot.caption = element_text(color = col_gris, size = 9, hjust = 0, margin = margin(t = 10)),
+        plot.title.position = "plot", plot.caption.position = "plot",
+        axis.title = element_text(size = 11, color = col_gris),
+        axis.text = element_text(color = col_txt),
         panel.grid.minor = element_blank(),
+        panel.grid.major = element_line(color = "grey90", linewidth = 0.4),
+        plot.margin = margin(14, 18, 10, 14),
+        plot.background = element_rect(fill = "white", color = NA),
         legend.position = "bottom")
+
+# Guarda cada gráfico en alta resolución (300 dpi) en la carpeta graficos/
+guardar <- function(g, nombre, ancho = 10, alto = 6.5) {
+  ruta <- file.path(carpeta_graficos, paste0(nombre, ".png"))
+  ggsave(ruta, g, width = ancho, height = alto, dpi = 300, bg = "white")
+  cat("Gráfico guardado en:", ruta, "\n")
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 #                                 1. Base de trabajo 
@@ -327,9 +380,29 @@ cat("\nOcupados (muestra):", nrow(base),
     "\nOcupados (población expandida):", comma(sum(base$fac500a)), "\n")
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #                            2. Análisis univariado 
 
-# 2.1 Condición de informalidad (Grafico 1)---------------------------------
+# 2.1 Condición de informalidad (Gráfico 1) ---------------------------------
 res_condicion <- base %>%
   group_by(condicion) %>%
   summarise(ocupados = sum(fac500a), .groups = "drop") %>%
@@ -341,63 +414,131 @@ write.csv(res_condicion, "tablas/01_condicion_informalidad.csv", row.names = FAL
 tasa_nac <- res_condicion$porcentaje[res_condicion$condicion == "Informal"]
 
 g1 <- ggplot(res_condicion, aes(x = condicion, y = porcentaje, fill = condicion)) +
-  geom_col(width = 0.55, show.legend = FALSE) +
-  geom_text(aes(label = paste0(round(porcentaje, 1), "%\n(",
-                               round(ocupados / 1e6, 1), " M)")),
-            vjust = -0.3, size = 4.2, lineheight = 0.95) +
+  geom_col(width = 0.6, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%.1f%%", porcentaje)),
+            vjust = -0.5, size = 7, fontface = "bold", color = col_txt) +
+  geom_text(aes(label = paste0(round(ocupados / 1e6, 1), " millones\nde ocupados")),
+            vjust = 1.4, size = 4.3, color = "white", lineheight = 0.95) +
   scale_fill_manual(values = c("Informal" = col_inf, "Formal" = col_for)) +
-  scale_y_continuous(labels = function(x) paste0(x, "%"),
-                     expand = expansion(mult = c(0, 0.2))) +
-  labs(title = "Condición de informalidad de los ocupados",
-       subtitle = "Perú, 2025",
+  scale_y_continuous(labels = pct, limits = c(0, 100), breaks = seq(0, 100, 25),
+                     expand = expansion(mult = c(0, 0.05))) +
+  labs(title = paste0(round(tasa_nac / 10), " de cada 10 ocupados trabaja en la informalidad"),
+       subtitle = "Condición de informalidad de los ocupados, Perú 2025",
        x = NULL, y = "Porcentaje de ocupados", caption = fuente) +
-  tema
+  tema +
+  theme(panel.grid.major.x = element_blank(),
+        axis.text.x = element_text(size = 13, face = "bold"))
 print(g1)
+guardar(g1, "g1_condicion_informalidad", 8, 6.5)
 
-# 2.2 Ingreso laboral mensual -----------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# 2.2 Ingreso laboral mensual (Gráfico 2) -----------------------------------
 print(estadisticos(base$ingreso_mes))
 
-med_ing <- mediana_pond(base$ingreso_mes, base$fac500a)
+# Para graficar se excluye el 1% más bajo y el 1% más alto (valores extremos)
+ing <- base %>% filter(!is.na(ingreso_mes), ingreso_mes > 0)
+lim <- quantile(ing$ingreso_mes, c(0.01, 0.99))
+ing <- ing %>%
+  filter(between(ingreso_mes, lim[1], lim[2])) %>%
+  mutate(w = fac500a / sum(fac500a))
 
-g2 <- base %>%
-  filter(!is.na(ingreso_mes), ingreso_mes > 0) %>%
-  ggplot(aes(x = ingreso_mes, weight = fac500a)) +
-  geom_histogram(fill = "#E57373", color = "white", bins = 35) +
-  geom_vline(xintercept = med_ing, linetype = "dashed", color = col_inf,
-             linewidth = 0.7) +
-  annotate("text", x = med_ing, y = Inf, vjust = 1.8, hjust = -0.1,
-           color = col_inf, size = 4,
-           label = paste0("Mediana: S/ ", comma(round(med_ing)))) +
-  scale_x_log10(breaks = c(100, 300, 1000, 3000, 10000, 30000),
+med_ing <- mediana_pond(ing$ingreso_mes, ing$fac500a)
+prom_ing <- weighted.mean(ing$ingreso_mes, ing$fac500a)
+bw_ing <- bw.nrd0(log10(ing$ingreso_mes))   # suavizado de la curva (evita avisos con pesos)
+
+g2 <- ggplot(ing, aes(x = ingreso_mes)) +
+  geom_histogram(aes(y = after_stat(density), weight = w), bins = 40,
+                 fill = col_inf, alpha = 0.85, color = "white", linewidth = 0.2) +
+  geom_density(aes(weight = w), bw = bw_ing, color = col_txt, linewidth = 1) +
+  geom_vline(xintercept = med_ing, linetype = "dashed", color = col_for, linewidth = 0.9) +
+  geom_vline(xintercept = prom_ing, linetype = "dashed", color = col_txt, linewidth = 0.9) +
+  annotate("text", x = med_ing, y = Inf, hjust = 1.08, vjust = 2, fontface = "bold",
+           color = col_for, size = 4.2,
+           label = paste0("Mediana\nS/ ", comma(round(med_ing)))) +
+  annotate("text", x = prom_ing, y = Inf, hjust = -0.08, vjust = 2, fontface = "bold",
+           color = col_txt, size = 4.2,
+           label = paste0("Promedio\nS/ ", comma(round(prom_ing)))) +
+  scale_x_log10(breaks = c(100, 300, 1000, 3000, 10000),
                 labels = label_comma(prefix = "S/ ")) +
-  scale_y_continuous(labels = label_number(scale = 1e-6, suffix = " M")) +
-  labs(title = "Distribución del ingreso laboral mensual",
-       subtitle = "Ocupados 2025, eje horizontal en escala logarítmica",
-       x = "Ingreso mensual (S/)", y = "Ocupados (millones)", caption = fuente) +
-  tema
+  scale_y_continuous(expand = expansion(mult = c(0, 0.28))) +
+  labs(title = "Distribución del ingreso laboral mensual de los ocupados",
+       subtitle = "Análisis univariado: la mayoría gana poco y el promedio supera a la mediana",
+       x = "Ingreso laboral mensual (S/, escala logarítmica)", y = "Densidad",
+       caption = paste0(fuente, ". Se excluye el 1% más bajo y el 1% más alto.")) +
+  tema +
+  theme(panel.grid.major.y = element_blank())
 print(g2)
+guardar(g2, "g2_ingreso_laboral")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 #                         3. Análisis bivariado 
 
-# 3.1 Informalidad y nivel educativo ----------------------------
+# 3.1 Informalidad y nivel educativo (Gráfico 3) ----------------------------
 inf_educ <- base %>% filter(!is.na(educ)) %>% tabla_inf(educ)
 print(inf_educ)
 write.csv(inf_educ, "tablas/02_informalidad_educacion.csv", row.names = FALSE)
 
-g3 <- ggplot(inf_educ, aes(x = educ, y = tasa_informal)) +
-  geom_col(fill = col_inf, width = 0.65) +
-  geom_text(aes(label = paste0(round(tasa_informal, 1), "%")),
-            vjust = -0.4, size = 4) +
-  geom_hline(yintercept = tasa_nac, linetype = "dashed", color = "grey30") +
-  scale_x_discrete(labels = label_wrap(16)) +
-  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 25),
-                     expand = expansion(mult = c(0, 0.1))) +
-  labs(title = "Tasa de informalidad según nivel educativo",
-       subtitle = paste0("Línea punteada: promedio nacional (", round(tasa_nac, 1), "%)"),
-       x = NULL, y = "% de ocupados informales", caption = fuente) +
-  tema
+g3 <- ggplot(inf_educ, aes(x = tasa_informal, y = educ, fill = tasa_informal)) +
+  geom_col(width = 0.65, show.legend = FALSE) +
+  geom_vline(xintercept = tasa_nac, color = "white", linewidth = 1.8) +
+  geom_vline(xintercept = tasa_nac, linetype = "dashed", color = col_txt, linewidth = 0.8) +
+  geom_text(aes(x = 1.5, label = sprintf("%.1f%%", tasa_informal)),
+            hjust = 0, size = 5.2, fontface = "bold", color = "white") +
+  annotate("text", x = tasa_nac, y = Inf, hjust = -0.05, vjust = 1.3, size = 4,
+           color = col_txt, fontface = "italic",
+           label = paste0("Promedio nacional: ", round(tasa_nac, 1), "%")) +
+  scale_fill_gradient(low = "#D9722A", high = "#5C0A0A") +
+  scale_x_continuous(limits = c(0, 105), breaks = seq(0, 100, 25), labels = pct,
+                     expand = expansion(mult = c(0, 0))) +
+  scale_y_discrete(limits = rev, labels = label_wrap(28),
+                   expand = expansion(add = c(0.6, 0.9))) +
+  labs(title = "La informalidad baja a medida que sube el nivel educativo",
+       subtitle = "Tasa de informalidad (% de ocupados informales) según nivel educativo, Perú 2025",
+       x = "% de ocupados informales", y = NULL, caption = fuente) +
+  tema +
+  theme(panel.grid.major.y = element_blank())
 print(g3)
+guardar(g3, "g3_informalidad_educacion")
+
+
+
+
+
+
+
 
 # 3.2 Informalidad por departamento (tabla y PANEL DE MAPAS) ----------------
 inf_dep <- base %>%
@@ -437,58 +578,57 @@ mapa_peru <- tryCatch({
   NULL
 })
 
+# Tema común de los mapas
+tema_mapa <- theme_void(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", size = 13, color = col_txt),
+        plot.subtitle = element_text(size = 10, color = col_gris, margin = margin(b = 6)),
+        plot.margin = margin(8, 8, 8, 8),
+        legend.position = "bottom",
+        legend.title = element_text(size = 9, color = col_gris),
+        legend.text = element_text(size = 8),
+        legend.key.width = unit(2, "cm"),
+        legend.key.height = unit(0.3, "cm"))
+
+# Mapa coloreado por tasa de informalidad (sirve para departamentos y provincias)
+# datos: sf con columnas 'nombre' y 'tasa_informal'; resaltar: TRUE/FALSE por fila
+mapa_tasa <- function(datos, resaltar, titulo, subtitulo, tam = 2.5) {
+  cen <- suppressWarnings(st_point_on_surface(datos))
+  datos$lon <- st_coordinates(cen)[, 1]
+  datos$lat <- st_coordinates(cen)[, 2]
+  datos$etiqueta <- ifelse(is.na(datos$tasa_informal), "",
+                           paste0(datos$nombre, "\n", round(datos$tasa_informal, 1), "%"))
+  ggplot(datos) +
+    geom_sf(aes(fill = tasa_informal), color = "white", linewidth = 0.3) +
+    geom_sf(data = datos[resaltar, ], fill = NA, color = "black", linewidth = 1.1) +
+    geom_text_repel(data = st_drop_geometry(datos),
+                    aes(x = lon, y = lat, label = etiqueta),
+                    size = tam, lineheight = 0.9, bg.color = "white", bg.r = 0.12,
+                    segment.color = "grey35", segment.size = 0.25,
+                    min.segment.length = 0.1, max.overlaps = Inf, seed = 10) +
+    scale_fill_gradientn(colors = cols_alerta, na.value = "grey90", labels = pct,
+                         guide = guide_colorbar(title.position = "top", title.hjust = 0.5)) +
+    labs(title = titulo, subtitle = subtitulo, fill = "% de ocupados informales") +
+    tema_mapa
+}
+
 g6 <- NULL   # mapa general
 g7 <- NULL   # mapa del departamento más informal
 
-# Tema común de los mapas
-tema_mapa <- theme_void(base_size = 12) +
-  theme(plot.title = element_text(face = "bold", size = 11),
-        plot.subtitle = element_text(size = 9),
-        plot.margin = margin(8, 8, 8, 8),
-        legend.position = "bottom",
-        legend.title = element_text(size = 8),
-        legend.key.width = unit(1.8, "cm"),
-        legend.key.height = unit(0.3, "cm"))
-
-# --- Gráfico A: mapa general del Perú ---
 if (!is.null(mapa_peru)) {
-  inf_dep_llave <- inf_dep %>% mutate(llave = normaliza(depto))
   
+  # --- Mapa A: Perú por departamento ---
+  inf_dep_llave <- inf_dep %>% mutate(llave = normaliza(depto))
   sin_match <- setdiff(inf_dep_llave$llave, mapa_peru$llave)
   if (length(sin_match) > 0) {
-    warning("Departamentos sin correspondencia en el mapa: ",
-            paste(sin_match, collapse = ", "))
+    warning("Departamentos sin correspondencia en el mapa: ", paste(sin_match, collapse = ", "))
   }
+  mapa_inf <- left_join(mapa_peru, inf_dep_llave, by = "llave") %>% mutate(nombre = depto)
   
-  mapa_inf <- left_join(mapa_peru, inf_dep_llave, by = "llave")
+  g6 <- mapa_tasa(mapa_inf, mapa_inf$nombre %in% dep_top,
+                  "Informalidad laboral por departamento",
+                  paste0("Perú, 2025 (promedio nacional: ", round(tasa_nac, 1), "%)"))
   
-  # Punto dentro de cada departamento para colocar su nombre
-  centros <- suppressWarnings(st_point_on_surface(mapa_inf))
-  mapa_inf$lon <- st_coordinates(centros)[, 1]
-  mapa_inf$lat <- st_coordinates(centros)[, 2]
-  mapa_inf$etiqueta <- ifelse(is.na(mapa_inf$tasa_informal), "",
-                              paste0(mapa_inf$depto, "\n",
-                                     round(mapa_inf$tasa_informal, 1), "%"))
-  
-  g6 <- ggplot(mapa_inf) +
-    geom_sf(aes(fill = tasa_informal), color = "white", linewidth = 0.3) +
-    # contorno negro al departamento más informal
-    geom_sf(data = filter(mapa_inf, depto == dep_top),
-            fill = NA, color = "black", linewidth = 1) +
-    geom_text_repel(data = st_drop_geometry(mapa_inf),
-                    aes(x = lon, y = lat, label = etiqueta),
-                    size = 2.3, lineheight = 0.9,
-                    bg.color = "white", bg.r = 0.12,
-                    segment.color = "grey35", segment.size = 0.25,
-                    min.segment.length = 0.1, max.overlaps = Inf, seed = 10) +
-    scale_fill_gradientn(colors = cols_alerta, na.value = "grey90",
-                         labels = function(x) paste0(x, "%")) +
-    labs(title = "Informalidad laboral por departamento",
-         subtitle = paste0("Perú, 2025 (promedio nacional: ", round(tasa_nac, 1), "%)"),
-         fill = "% de ocupados informales") +
-    tema_mapa
-  
-  # --- Gráfico B: departamento más informal y su provincia más informal ---
+  # --- Mapa B: provincias del departamento más informal ---
   mapa_prov <- tryCatch({
     geodata::gadm(country = "PER", level = 2, path = "mapa_peru") %>%
       st_as_sf() %>%
@@ -501,77 +641,79 @@ if (!is.null(mapa_peru)) {
   
   if (!is.null(mapa_prov) && nrow(inf_prov) > 0 &&
       any(mapa_prov$cod_prov %in% inf_prov$cod_prov)) {
-    
     top_prov <- inf_prov[1, ]
-    mapa_prov <- left_join(mapa_prov, inf_prov, by = "cod_prov")
+    mapa_prov <- left_join(mapa_prov, inf_prov, by = "cod_prov") %>% mutate(nombre = NAME_2)
     nom_top <- mapa_prov$NAME_2[mapa_prov$cod_prov == top_prov$cod_prov][1]
     
-    cen_p <- suppressWarnings(st_point_on_surface(mapa_prov))
-    mapa_prov$lon <- st_coordinates(cen_p)[, 1]
-    mapa_prov$lat <- st_coordinates(cen_p)[, 2]
-    mapa_prov$etiqueta <- ifelse(is.na(mapa_prov$tasa_informal), "",
-                                 paste0(mapa_prov$NAME_2, "\n",
-                                        round(mapa_prov$tasa_informal, 1), "%"))
-    
-    g7 <- ggplot(mapa_prov) +
-      geom_sf(aes(fill = tasa_informal), color = "white", linewidth = 0.3) +
-      geom_sf(data = filter(mapa_prov, cod_prov == top_prov$cod_prov),
-              fill = NA, color = "black", linewidth = 1.1) +
-      geom_text_repel(data = st_drop_geometry(mapa_prov),
-                      aes(x = lon, y = lat, label = etiqueta),
-                      size = 2.5, lineheight = 0.9,
-                      bg.color = "white", bg.r = 0.12,
-                      segment.color = "grey35", segment.size = 0.25,
-                      max.overlaps = Inf, seed = 10) +
-      scale_fill_gradientn(colors = cols_alerta, na.value = "grey90",
-                           labels = function(x) paste0(x, "%")) +
-      labs(title = paste0(dep_top, ": ", nom_top, " es la provincia más informal"),
-           subtitle = paste0("Tasa de ", round(top_prov$tasa_informal, 1),
-                             "% (provincias con 30+ casos en la muestra)"),
-           fill = "informalidad en %") +
-      tema_mapa
+    g7 <- mapa_tasa(mapa_prov, mapa_prov$cod_prov %in% top_prov$cod_prov,
+                    paste0(dep_top, ": ", nom_top, " es la provincia más informal"),
+                    paste0("Tasa de ", round(top_prov$tasa_informal, 1),
+                           "% (provincias con 30+ casos en la muestra)"), tam = 2.7)
   } else {
     cat("No se cruzaron las provincias con el mapa (revisar códigos CC_2).\n")
   }
 }
 
-# --- Gráfico C: ranking top 3 de departamentos más informales ---
+# --- Ranking: 3 departamentos más informales ---
 top3 <- inf_dep %>%
   slice_head(n = 3) %>%
   mutate(depto = paste0(row_number(), ". ", depto),
          depto = factor(depto, levels = rev(depto)))
 
-g_rank <- ggplot(top3, aes(x = depto, y = tasa_informal, fill = tasa_informal)) +
-  geom_col(width = 0.65, show.legend = FALSE) +
-  geom_text(aes(label = paste0(round(tasa_informal, 1), "%")),
-            hjust = -0.15, size = 4, fontface = "bold") +
-  coord_flip() +
-  scale_fill_gradient(low = "#E8590C", high = "#7F0000") +
-  scale_y_continuous(limits = c(0, 110), breaks = seq(0, 100, 25),
-                     labels = function(x) paste0(x, "%"),
+g_rank <- ggplot(top3, aes(x = tasa_informal, y = depto, fill = tasa_informal)) +
+  geom_col(width = 0.6, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%.1f%%", tasa_informal)),
+            hjust = -0.15, size = 5, fontface = "bold", color = col_txt) +
+  geom_vline(xintercept = tasa_nac, color = "white", linewidth = 1.8) +
+  geom_vline(xintercept = tasa_nac, linetype = "dashed", color = col_txt, linewidth = 0.8) +
+  scale_fill_gradient(low = "#E0592A", high = "#5C0A0A") +
+  scale_x_continuous(limits = c(0, 110), breaks = seq(0, 100, 25), labels = pct,
                      expand = expansion(mult = c(0, 0))) +
   labs(title = "Top 3 departamentos más informales",
-       subtitle = "Ranking por tasa de informalidad",
-       x = NULL, y = "% de ocupados informales") +
+       subtitle = "Línea punteada: promedio nacional",
+       x = "% de ocupados informales", y = NULL) +
   tema +
-  theme(panel.grid.major.y = element_blank())
+  theme(panel.grid.major.y = element_blank(), plot.margin = margin(8, 8, 8, 8))
 
-# --- Panel final: se muestra todo junto de una sola vez ---
-paneles <- Filter(Negate(is.null), list(g6, g7, g_rank))
+# --- Gráfico 4: panel final (mapas + ranking) ---
+paneles <- Filter(Negate(is.null), list(g6 = g6, g7 = g7, g_rank = g_rank))
+anchos <- c(g6 = 1.15, g7 = 1, g_rank = 0.85)[names(paneles)]
 
-panel_mapas <- wrap_plots(paneles, nrow = 1) +
+panel_mapas <- wrap_plots(paneles, nrow = 1, widths = unname(anchos)) +
   plot_annotation(
     title = "Informalidad laboral en el Perú, 2025",
     caption = fuente,
-    theme = theme(plot.title = element_text(face = "bold", size = 15),
-                  plot.caption = element_text(color = "grey40", size = 8, hjust = 0))
+    theme = theme(plot.title = element_text(face = "bold", size = 20, color = col_txt),
+                  plot.caption = element_text(color = col_gris, size = 9, hjust = 0),
+                  plot.background = element_rect(fill = "white", color = NA))
   )
-
 print(panel_mapas)
 
-# Se guarda en alta resolución con tamaño fijo (así siempre sale igual)
-ggsave("mapa_peru/panel_mapas_informalidad.png", panel_mapas,
-       width = 20, height = 8, dpi = 300, bg = "white")
+# Tamaño fijo y alta resolución (así siempre sale igual)
+ggsave(file.path(carpeta_mapas, "panel_mapas_informalidad.png"), panel_mapas,
+       width = 20, height = 8.5, dpi = 300, bg = "white")
+guardar(panel_mapas, "g4_panel_mapas_informalidad", 20, 8.5)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 #                     4. Segmento prioritario 
@@ -604,9 +746,17 @@ base <- base %>%
     FALSE))
 
 
+
+
+
+
+
+
+
+
 # 5.                    Informalidad y pobreza
 
-# 5.1 Pobreza del hogar según condición laboral -----------------
+# 5.1 Pobreza del hogar según condición laboral (Gráfico 5) -----------------
 # Se pondera con el factor de expansión del trabajador (fac500a)
 
 pobreza_condicion <- function(df, ambito) {
@@ -623,24 +773,9 @@ pob_final <- bind_rows(
   pobreza_condicion(base, "Total nacional"),
   pobreza_condicion(filter(base, en_segmento), "Segmento priorizado")
 )
+pob_final$ambito <- factor(pob_final$ambito, levels = c("Total nacional", "Segmento priorizado"))
 print(pob_final)
 write.csv(pob_final, "tablas/08_pobreza_condicion.csv", row.names = FALSE)
-
-g8 <- ggplot(pob_final, aes(x = condicion, y = pct, fill = pobre_cat)) +
-  geom_col(width = 0.65) +
-  geom_text(aes(label = ifelse(pct >= 3, paste0(round(pct, 1), "%"), "")),
-            position = position_stack(vjust = 0.5), size = 3.5, color = "black") +
-  facet_wrap(~ ambito) +
-  scale_fill_manual(values = c("Pobre extremo" = "#7F0000",
-                               "Pobre no extremo" = "#E8590C",
-                               "No pobre" = "#BDC3C7")) +
-  scale_y_continuous(labels = function(x) paste0(x, "%")) +
-  labs(title = "Nivel de pobreza del hogar según condición laboral",
-       subtitle = "Total nacional y segmento priorizado",
-       x = NULL, y = "% de ocupados", fill = NULL, caption = fuente) +
-  tema +
-  theme(strip.text = element_text(face = "bold"))
-print(g8)
 
 # Tasa de pobreza (pobre extremo + no extremo) por condición
 tasa_pobreza <- pob_final %>%
@@ -648,6 +783,35 @@ tasa_pobreza <- pob_final %>%
   group_by(ambito, condicion) %>%
   summarise(tasa_pobreza = sum(pct), .groups = "drop")
 print(tasa_pobreza)
+
+pob_inf <- tasa_pobreza$tasa_pobreza[tasa_pobreza$ambito == "Total nacional" &
+                                       tasa_pobreza$condicion == "Informal"]
+pob_for <- tasa_pobreza$tasa_pobreza[tasa_pobreza$ambito == "Total nacional" &
+                                       tasa_pobreza$condicion == "Formal"]
+
+g8 <- ggplot(pob_final, aes(x = condicion, y = pct, fill = pobre_cat)) +
+  geom_col(width = 0.65, color = "white", linewidth = 0.4) +
+  geom_text(aes(label = ifelse(pct >= 4, sprintf("%.1f%%", pct), ""),
+                color = pobre_cat),
+            position = position_stack(vjust = 0.5), size = 4.2, fontface = "bold",
+            show.legend = FALSE) +
+  facet_wrap(~ ambito) +
+  scale_fill_manual(values = cols_pobreza) +
+  scale_color_manual(values = c("Pobre extremo" = "white", "Pobre no extremo" = "white",
+                                "No pobre" = col_txt)) +
+  scale_y_continuous(labels = pct, breaks = seq(0, 100, 25),
+                     expand = expansion(mult = c(0, 0.02))) +
+  labs(title = "La pobreza golpea más a los hogares de trabajadores informales",
+       subtitle = paste0("Pobreza del hogar según condición laboral. Total nacional: ",
+                         round(pob_inf, 1), "% (informales) vs ", round(pob_for, 1),
+                         "% (formales)"),
+       x = NULL, y = "% de ocupados", fill = NULL, caption = fuente) +
+  tema +
+  theme(strip.text = element_text(face = "bold", size = 12, color = col_txt),
+        panel.grid.major.x = element_blank(),
+        axis.text.x = element_text(size = 12, face = "bold"))
+print(g8)
+guardar(g8, "g5_pobreza_condicion", 11, 6.5)
 
 # 5.2 Modelo logit ponderado (opcional) -------------------------
 # Probabilidad de que el hogar del trabajador sea pobre.
@@ -674,13 +838,27 @@ print(tabla_modelo)
 write.csv(tabla_modelo, "tablas/09_modelo_logit.csv", row.names = FALSE)
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #                         6. Conclusiones
 
 or_inf  <- tabla_modelo$odds_ratio[tabla_modelo$variable == "informal"]
-pob_inf <- tasa_pobreza$tasa_pobreza[tasa_pobreza$ambito == "Total nacional" &
-                                       tasa_pobreza$condicion == "Informal"]
-pob_for <- tasa_pobreza$tasa_pobreza[tasa_pobreza$ambito == "Total nacional" &
-                                       tasa_pobreza$condicion == "Formal"]
 
 cat("\n================ CONCLUSIONES ================\n")
 cat(sprintf("1. El %.1f%% de los ocupados trabaja en la informalidad.\n", tasa_nac))
@@ -691,3 +869,8 @@ cat(sprintf("3. Segmento priorizado: %s (%.1f%% informal; concentra el %.1f%% de
 cat(sprintf("4. Controlando por sexo, edad, educación y zona, el odds ratio de la informalidad sobre la pobreza del hogar es %.2f (mayor que 1: más chances de pobreza).\n",
             or_inf))
 cat("==============================================\n")
+
+# Resumen: archivos generados en tu carpeta de trabajo
+cat("\nGráficos guardados en:", carpeta_graficos, "\n")
+print(list.files(carpeta_graficos, pattern = "\\.png$"))
+
